@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="0.2.0" />
-    <meta name="docbuild:last-update" content="Dec 09, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 12, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -338,6 +338,14 @@
 <li class="toctree-l2"><a class="reference internal" href="../cookbook/haru.html">Haru</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../cookbook/companies/soul_ai_lab.html">Soul AI Lab</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../cookbook/flashhead.html">FlashHead</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../cookbook/companies/cohere.html">Cohere</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../cookbook/cohere_asr_v2.html">Cohere Transcribe 2 Nano</a></li>
+</ul>
+</details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../cookbook/companies/other.html">Other</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="../cookbook/ellsa2.html">ELLSA 2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../cookbook/miburi.html">MIBURI</a></li>
@@ -380,6 +388,7 @@
 <li class="toctree-l1"><a class="reference internal" href="tts_model_integration.html">TTS Model Integration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="asr_bench.html">ASR benchmark runbook</a></li>
 <li class="toctree-l1"><a class="reference internal" href="omni_offline_bench.html">MiniCPM-o offline benchmark runbook</a></li>
+<li class="toctree-l1"><a class="reference internal" href="omni_reference_results.html">Omni Understanding Reference Results, May 2026</a></li>
 <li class="toctree-l1"><a class="reference internal" href="rl_admin_control.html">RL Admin Control</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ci_labels.html">CI Workflows and Labels</a></li>
 <li class="toctree-l1"><a class="reference internal" href="bump_version.html">Bumping the SGLang Pin</a></li>
@@ -857,13 +866,23 @@ turn it on for every engine stage:</p>
 <code class="docutils literal notranslate"><span class="pre">stage</span></code> label with the stage name, besides SGLang’s <code class="docutils literal notranslate"><span class="pre">model_name</span></code> and rank
 labels, so two stages of one model stay apart. The launch adds it whether it
 starts from <code class="docutils literal notranslate"><span class="pre">sgl-omni</span> <span class="pre">serve</span></code> or <code class="docutils literal notranslate"><span class="pre">launch_server</span></code>, other <code class="docutils literal notranslate"><span class="pre">extra_metric_labels</span></code>
-are kept but cannot replace <code class="docutils literal notranslate"><span class="pre">stage</span></code>, and <code class="docutils literal notranslate"><span class="pre">sgl-omni</span> <span class="pre">config</span> <span class="pre">resolve</span></code> shows it.
-With a speculative draft, <code class="docutils literal notranslate"><span class="pre">sglang:spec_accept_length</span></code> is the mean number of
+are kept but cannot replace <code class="docutils literal notranslate"><span class="pre">stage</span></code>, and <code class="docutils literal notranslate"><span class="pre">sgl-omni</span> <span class="pre">config</span> <span class="pre">resolve</span></code> shows it.</p>
+<p>For process replicas, the runtime sets <code class="docutils literal notranslate"><span class="pre">stage_replica</span></code> to the zero-based replica index. Filter by <code class="docutils literal notranslate"><span class="pre">stage</span></code> to select the logical stage and by <code class="docutils literal notranslate"><span class="pre">stage_replica</span></code> to select an individual replica.</p>
+<p>With a speculative draft, <code class="docutils literal notranslate"><span class="pre">sglang:spec_accept_length</span></code> is the mean number of
 tokens each verify step keeps and <code class="docutils literal notranslate"><span class="pre">sglang:spec_accept_rate</span></code> the share of
 proposed draft tokens accepted. SGLang updates these gauges each time it logs
 decode stats (every 40 decode steps by default), so a falling acceptance
-length shows a draft that has stopped paying off on the traffic it serves.
-Without <code class="docutils literal notranslate"><span class="pre">enable_metrics</span></code> on any stage, <code class="docutils literal notranslate"><span class="pre">/metrics</span></code> is not served.</p>
+length shows a draft that has stopped paying off on the traffic it serves.</p>
+<p>To enable SGLang Diffusion metrics for a native generation stage, add the switch to its factory settings. Replace <code class="docutils literal notranslate"><span class="pre">generation</span></code> with the name of the stage in your pipeline.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">stages</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">generation</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">factory</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">server_args_overrides</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">enable_metrics</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</pre></div>
+</div>
+<p>Scrape the same <code class="docutils literal notranslate"><span class="pre">/metrics</span></code> endpoint for the worker’s <code class="docutils literal notranslate"><span class="pre">sglang:diffusion_*</span></code> series. For example, <code class="docutils literal notranslate"><span class="pre">sglang:diffusion_requests_total{status=&quot;success&quot;,is_warmup=&quot;false&quot;}</span></code> counts one successful request even when it produces multiple images. The worker supplies the original labels and histogram buckets. The <code class="docutils literal notranslate"><span class="pre">sglang:diffusion_stage_host_latency_seconds</span></code> histogram measures elapsed wall time on the host around each Diffusion pipeline stage, with the Diffusion stage name in its <code class="docutils literal notranslate"><span class="pre">stage</span></code> label.</p>
+<p>Without <code class="docutils literal notranslate"><span class="pre">enable_metrics</span></code> on any stage, <code class="docutils literal notranslate"><span class="pre">/metrics</span></code> is not served.</p>
 </section>
 <section id="stageconfig-reference">
 <h2><code class="docutils literal notranslate"><span class="pre">StageConfig</span></code> Reference<a class="headerlink" href="#stageconfig-reference" title="Link to this heading">#</a></h2>
@@ -1293,7 +1312,7 @@ By SGLang-Omni Team
   
   <div class="footer-item">
     <p class="last-updated">
-  Last updated on Dec 09, 2026.
+  Last updated on Dec 12, 2026.
   <br/>
 </p>
   </div>

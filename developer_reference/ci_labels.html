@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="0.2.0" />
-    <meta name="docbuild:last-update" content="Dec 09, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 12, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -338,6 +338,14 @@
 <li class="toctree-l2"><a class="reference internal" href="../cookbook/haru.html">Haru</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../cookbook/companies/soul_ai_lab.html">Soul AI Lab</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../cookbook/flashhead.html">FlashHead</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../cookbook/companies/cohere.html">Cohere</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../cookbook/cohere_asr_v2.html">Cohere Transcribe 2 Nano</a></li>
+</ul>
+</details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../cookbook/companies/other.html">Other</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="../cookbook/ellsa2.html">ELLSA 2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../cookbook/miburi.html">MIBURI</a></li>
@@ -380,6 +388,7 @@
 <li class="toctree-l1"><a class="reference internal" href="tts_model_integration.html">TTS Model Integration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="asr_bench.html">ASR benchmark runbook</a></li>
 <li class="toctree-l1"><a class="reference internal" href="omni_offline_bench.html">MiniCPM-o offline benchmark runbook</a></li>
+<li class="toctree-l1"><a class="reference internal" href="omni_reference_results.html">Omni Understanding Reference Results, May 2026</a></li>
 <li class="toctree-l1"><a class="reference internal" href="rl_admin_control.html">RL Admin Control</a></li>
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">CI Workflows and Labels</a></li>
 <li class="toctree-l1"><a class="reference internal" href="bump_version.html">Bumping the SGLang Pin</a></li>
@@ -658,8 +667,8 @@
 <p>Two kinds of labels combine: a stage label runs a part of the self-hosted CI, and a model label picks the model it runs on. An ASR, TTS or Omni model label alone also runs the jobs that test its model. <code class="docutils literal notranslate"><span class="pre">.github/scripts/resolve_ci_labels.py</span></code> implements the <a class="reference internal" href="#label-rules"><span class="std std-ref">label rules</span></a>, and every self-hosted workflow resolves its labels through that script.</p>
 <section id="pr-approval">
 <h2>PR approval<a class="headerlink" href="#pr-approval" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">ci-approved</span></code> controls authorization for Omni CI, CPU CI, XPU CI and Mac Metal CI. The <code class="docutils literal notranslate"><span class="pre">run-*</span></code> stage and model labels only select tests and never grant approval. The approval label must come from a maintainer with write, maintain or admin access, an approver delegated in <code class="docutils literal notranslate"><span class="pre">.github/CI_PERMISSIONS.json</span></code>, or the trusted slash-command workflow. A label applied by a triage-only collaborator is rejected unless that account has delegated approval permission.</p>
-<p>Removing <code class="docutils literal notranslate"><span class="pre">ci-approved</span></code> revokes authorization and cancels the four protected workflows for that PR. <code class="docutils literal notranslate"><span class="pre">/rerun-failed-ci</span></code> refuses their reruns without authorization; authorized reruns restart the whole workflow so preflight checks the live label and current head again. Other workflows retain their existing failed-job rerun behavior. Same-repository PRs from authorized authors and manual workflow dispatches retain their existing automatic approval.</p>
+<p><code class="docutils literal notranslate"><span class="pre">ci-approved</span></code> controls authorization for Omni CI, CPU CI, XPU CI, Mac CI and Mac Metal CI. The <code class="docutils literal notranslate"><span class="pre">run-*</span></code> stage and model labels only select tests and never grant approval. The approval label must come from a maintainer with write, maintain or admin access, an approver delegated in <code class="docutils literal notranslate"><span class="pre">.github/CI_PERMISSIONS.json</span></code>, or the trusted slash-command workflow. A label applied by a triage-only collaborator is rejected unless that account has delegated approval permission.</p>
+<p>Removing <code class="docutils literal notranslate"><span class="pre">ci-approved</span></code> revokes authorization and cancels the five protected workflows for that PR. <code class="docutils literal notranslate"><span class="pre">/rerun-failed-ci</span></code> refuses their reruns without authorization; authorized reruns restart the whole workflow so preflight checks the live label and current head again. Other workflows retain their existing failed-job rerun behavior. Same-repository PRs from authorized authors and manual workflow dispatches retain their existing automatic approval.</p>
 <p>Existing per-commit <code class="docutils literal notranslate"><span class="pre">ci/run-ci-approved</span></code> statuses do not grant PR approval. After this change, a fork PR using the previous approval mechanism needs one new <code class="docutils literal notranslate"><span class="pre">/approve-ci</span></code> command. No bot result is required by this interim per-PR policy. GitHub’s own fork-workflow approval, when requested, is separate.</p>
 </section>
 <section id="automatic-ci-labels">
@@ -1119,7 +1128,7 @@
 </section>
 <section id="hardware-workflows">
 <h2>Hardware workflows<a class="headerlink" href="#hardware-workflows" title="Link to this heading">#</a></h2>
-<p>Each hardware stage is its own workflow. Its gate checks live labels and skips draft blocking, label resolution and lint checks unless its stage label selects it. None of them has model labels. Each keeps a path filter, so a stage label alone does not force a run: a pull request that changes none of the stage’s paths skips its tests.</p>
+<p>Each hardware stage is its own workflow. Its gate checks live labels and skips draft blocking, label resolution and lint checks unless its stage label selects it. None of them has model labels of its own, and a model label never selects a hardware stage; Intel XPU CI additionally runs a listed model’s tests when a model label joins its stage label (see <a class="reference internal" href="#xpu-ci"><span class="std std-ref">XPU CI</span></a>). Each keeps a path filter, so a stage label alone does not force a run: a pull request that changes none of the stage’s paths skips its tests.</p>
 <section id="cpu-ci">
 <h3>CPU CI<a class="headerlink" href="#cpu-ci" title="Link to this heading">#</a></h3>
 <p>CPU CI builds the Intel Xeon image from <code class="docutils literal notranslate"><span class="pre">docker/cpu.Dockerfile</span></code> and runs <code class="docutils literal notranslate"><span class="pre">pytest</span> <span class="pre">tests/unit_test/cpu/</span></code> in the job <code class="docutils literal notranslate"><span class="pre">intel-cpu-ci</span> <span class="pre">(unit_test/cpu)</span></code>. Its tests run when the pull request touches <code class="docutils literal notranslate"><span class="pre">sglang_omni/</span></code> (except Markdown files), <code class="docutils literal notranslate"><span class="pre">tests/unit_test/cpu/</span></code>, <code class="docutils literal notranslate"><span class="pre">pyproject_cpu.toml</span></code>, <code class="docutils literal notranslate"><span class="pre">scripts/cpu/</span></code>, <code class="docutils literal notranslate"><span class="pre">docker/cpu.Dockerfile</span></code> or the workflow itself.</p>
@@ -1127,8 +1136,9 @@
 </section>
 <section id="xpu-ci">
 <h3>XPU CI<a class="headerlink" href="#xpu-ci" title="Link to this heading">#</a></h3>
-<p>XPU CI pulls or builds the Intel GPU image from <code class="docutils literal notranslate"><span class="pre">docker/xpu.Dockerfile</span></code> and runs the device layer tests in <code class="docutils literal notranslate"><span class="pre">tests/unit_test/xpu/test_device_layer.py</span></code> and the dots.tts flow head and tail tests. Its tests run when the pull request touches <code class="docutils literal notranslate"><span class="pre">sglang_omni/</span></code>, <code class="docutils literal notranslate"><span class="pre">tests/unit_test/xpu/</span></code>, <code class="docutils literal notranslate"><span class="pre">tests/unit_test/dots_tts/</span></code>, <code class="docutils literal notranslate"><span class="pre">pyproject_xpu.toml</span></code>, <code class="docutils literal notranslate"><span class="pre">scripts/xpu/</span></code>, <code class="docutils literal notranslate"><span class="pre">docker/xpu.Dockerfile</span></code> or the workflow itself.</p>
+<p>XPU CI pulls or builds the Intel GPU image from <code class="docutils literal notranslate"><span class="pre">docker/xpu.Dockerfile</span></code> and runs the test modules listed in the <code class="docutils literal notranslate"><span class="pre">Run</span> <span class="pre">Unit</span> <span class="pre">Test</span></code> step of <code class="docutils literal notranslate"><span class="pre">.github/workflows/omni-xpu-ci.yaml</span></code>. Its tests run when the pull request touches a path in that workflow’s <code class="docutils literal notranslate"><span class="pre">xpu</span></code> filter.</p>
 <p>The stage label is <code class="docutils literal notranslate"><span class="pre">run-intel-xpu-ci</span></code>.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">run-intel-xpu-ci</span></code>, a model label also runs that model’s tests on the Intel GPU when <code class="docutils literal notranslate"><span class="pre">XPU_TEST_PATH_BY_MODEL_LABEL</span></code> in <code class="docutils literal notranslate"><span class="pre">.github/scripts/resolve_ci_labels.py</span></code> lists it. <code class="docutils literal notranslate"><span class="pre">run-qwen3-asr-1.7b</span></code> runs <code class="docutils literal notranslate"><span class="pre">tests/unit_test/qwen3_asr/</span></code>, so <code class="docutils literal notranslate"><span class="pre">/tag-and-rerun-ci</span> <span class="pre">intel-xpu</span> <span class="pre">qwen3-asr</span></code> tests Qwen3-ASR on H100 with SeedTTS ASR and on the Intel GPU with its unit tests. A model label without <code class="docutils literal notranslate"><span class="pre">run-intel-xpu-ci</span></code> runs only its H100 jobs. A new entry also belongs in the workflow’s <code class="docutils literal notranslate"><span class="pre">xpu</span></code> filter, or a pull request that changes only that model’s tests skips XPU CI.</p>
 </section>
 <section id="mac-ci">
 <h3>Mac CI<a class="headerlink" href="#mac-ci" title="Link to this heading">#</a></h3>
@@ -1413,7 +1423,7 @@ By SGLang-Omni Team
   
   <div class="footer-item">
     <p class="last-updated">
-  Last updated on Dec 09, 2026.
+  Last updated on Dec 12, 2026.
   <br/>
 </p>
   </div>

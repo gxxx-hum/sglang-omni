@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="0.2.0" />
-    <meta name="docbuild:last-update" content="Dec 09, 2026"/>
+    <meta name="docbuild:last-update" content="Dec 12, 2026"/>
   
     
     <script src="../_static/searchtools.js"></script>
@@ -338,6 +338,14 @@
 <li class="toctree-l2"><a class="reference internal" href="haru.html">Haru</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="companies/soul_ai_lab.html">Soul AI Lab</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="flashhead.html">FlashHead</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="companies/cohere.html">Cohere</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="cohere_asr_v2.html">Cohere Transcribe 2 Nano</a></li>
+</ul>
+</details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="companies/other.html">Other</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="ellsa2.html">ELLSA 2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="miburi.html">MIBURI</a></li>
@@ -380,6 +388,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../developer_reference/tts_model_integration.html">TTS Model Integration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../developer_reference/asr_bench.html">ASR benchmark runbook</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../developer_reference/omni_offline_bench.html">MiniCPM-o offline benchmark runbook</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../developer_reference/omni_reference_results.html">Omni Understanding Reference Results, May 2026</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../developer_reference/rl_admin_control.html">RL Admin Control</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../developer_reference/ci_labels.html">CI Workflows and Labels</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../developer_reference/bump_version.html">Bumping the SGLang Pin</a></li>
@@ -866,7 +875,7 @@ sgl-omni<span class="w"> </span>serve<span class="w"> </span><span class="se">\<
 <li><p><strong>Attention backend.</strong> Only <code class="docutils literal notranslate"><span class="pre">triton</span></code>; any other <code class="docutils literal notranslate"><span class="pre">--tts_engine.engine.attention_backend</span></code> stops startup.</p></li>
 <li><p><strong>Reference audio length.</strong> Each reference given as audio may be at most 60 seconds long; a longer one fails the request with HTTP 400 before it is encoded. Raise the limit with <code class="docutils literal notranslate"><span class="pre">--preprocessing.factory.max_reference_audio_seconds</span></code> and the preprocessing reserve with it; see <a class="reference internal" href="fishaudio_drama3/reference.html#reference-audio-length"><span class="std std-ref">Reference Audio Length</span></a>.</p></li>
 <li><p><strong>Prompt length.</strong> A prompt may have at most 8192 rows, counting the text tokens and about 21.5 rows per second of reference audio. A longer one fails with HTTP 400. Change the cap with <code class="docutils literal notranslate"><span class="pre">--tts_engine.factory.max_prompt_rows</span></code>; see <a class="reference internal" href="fishaudio_drama3/reference.html#prompt-length"><span class="std std-ref">Prompt Length</span></a>.</p></li>
-<li><p><strong>Hopper-only kernels.</strong> The fastest sampling and decoder kernels run only on H100 and H200 class GPUs (compute capability 9.0). Other GPUs use the standard PyTorch sampler and decoder layers instead, and the startup log says which path is in use. See <a class="reference internal" href="fishaudio_drama3/tuning.html#kernel-fallbacks"><span class="std std-ref">Kernel fallbacks</span></a>.</p></li>
+<li><p><strong>Validated kernel architectures.</strong> The fastest sampling and decoder kernels run on Hopper (compute capability 9.0) and RTX Blackwell (compute capability 12.0) GPUs. Other GPUs use the standard PyTorch sampler and decoder layers instead, and the startup log says which path is in use. See <a class="reference internal" href="fishaudio_drama3/tuning.html#kernel-fallbacks"><span class="std std-ref">Kernel fallbacks</span></a>.</p></li>
 <li><p><strong>Request <code class="docutils literal notranslate"><span class="pre">seed</span></code>.</strong> Not supported; the server refuses a request that sets it.</p></li>
 <li><p><strong>Native MLX server.</strong> Reference audio only as base64 WAV, at most 4 references of 30 s together, one request at a time. See <a class="reference internal" href="fishaudio_drama3/platforms.html"><span class="std std-doc">Platform deployment</span></a>.</p></li>
 </ul>
@@ -995,7 +1004,7 @@ By SGLang-Omni Team
   
   <div class="footer-item">
     <p class="last-updated">
-  Last updated on Dec 09, 2026.
+  Last updated on Dec 12, 2026.
   <br/>
 </p>
   </div>
