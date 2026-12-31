@@ -61,6 +61,34 @@ Cross-request non-streaming AudioVAE batching is not implemented yet. The only s
 
 `stream_slots` is the maximum number of streaming requests that the AudioVAE decoder can keep active at the same time. Each active stream uses one slot to preserve its decoding progress between audio chunks. If all slots are occupied, additional streams wait until a slot is released. The provided configuration uses `stream_slots: 8` to match its concurrency-8 workload. Increasing it supports more simultaneous streams but uses more GPU memory and fixed-graph work; reducing it lowers those costs but also lowers streaming concurrency. It does not change non-streaming batching.
 
+## Intel CPU
+
+Install the CPU environment from [Installation — Intel CPU](../other_platforms/installation_cpu.md), including the [tcmalloc and Intel OpenMP preload](../other_platforms/installation_cpu.md#preload) for a manual install, then serve with the CPU engine:
+
+```bash
+SGLANG_USE_CPU_ENGINE=1 sgl-omni serve \
+  --model-path inclusionAI/Ming-omni-tts-16.8B-A3B \
+  --port 8000
+```
+
+Do not pass `examples/configs/ming_omni_tts.yaml` on CPU: it asks for the BF16 AudioVAE and CUDA graphs, and startup refuses it. For voice cloning, add `--allowed-local-media-path` with the directory that holds the reference clips.
+
+The text-only, [voice cloning](#voice-cloning) and [streaming](#streaming) requests below work unchanged. The backbone and the acoustic tail run eagerly in BF16 on SGLang's AMX kernels, and the AudioVAE runs in FP32. `--tts_engine.factory.dtype float32` is refused at startup, because SGLang's CPU RMSNorm kernel has no FP32 path.
+
+The server process uses up to 32 OpenMP threads; export `OMP_NUM_THREADS` to change it. More threads were slower here: 64 threads took about a third longer than 32. The process is bound to [one NUMA node](../other_platforms/installation_cpu.md#numa). Keep other busy jobs off that node: with most of its CPUs in use by other processes, the 31-character request below took 11 to 13 s instead of about 2 s.
+
+The KV pool holds `max_running_requests` × 32,768 tokens, which is 262,144 tokens or 14 GiB by default. Lower `--tts_engine.engine.max_running_requests`, or set `--tts_engine.engine.max_total_tokens` or `--tts_engine.engine.kv_cache_bytes`, to use less. With the default pool, the server process peaked at 54 GiB.
+
+Measured on one socket of a two-socket Intel Xeon 6980P (AMX BF16) with PyTorch 2.14.0+cpu, SGLang 1.0.0 and checkpoint revision `2efcd28d04f83b1bd471af639b4210c9ecf2cd33`, one request at a time on a host shared with other jobs. Values are medians of three runs, with the range in parentheses:
+
+| Request | Audio | Latency | Real-time factor |
+|---|---:|---:|---:|
+| 31 characters | 3.2 s | 1.96 s (1.86–2.45) | 0.59 (0.58–0.61) |
+| 131 characters | 9.3 s | 5.24 s (4.83–5.48) | 0.55 (0.54–0.56) |
+| 131 characters, streaming | 9.6 s | 5.71 s (5.48–5.80), first audio after 1.43 s | 0.59 (0.57–0.60) |
+
+Eight concurrent short requests finished within 5.0 s and produced 25 s of audio. English and Chinese speech and English voice cloning were checked by transcribing the output with Whisper-large-v3; no listening test or WER benchmark was run on CPU.
+
 ## Synthesizing Speech
 
 ### Text Only
@@ -183,14 +211,11 @@ With the Ming-TTS server running on port 8000, generate each scenario by
 substituting its language, flags, and output directory in this command:
 
 ```bash
-python -m benchmarks.eval.benchmark_tts_seedtts \
-  --generate-only --use-existing-server \
-  --base-url http://127.0.0.1:8000 \
+python -m benchmarks run tts/seedtts-<lang> \
   --model ming-omni-tts \
-  --meta zhaochenyang20/seed-tts-eval-arrow \
   --output-dir <output-directory> \
-  --lang <lang> --ref-format references \
-  --max-new-tokens 256 --max-concurrency 8 --warmup 8 \
+  --ref-format references \
+  --max-tokens 256 --concurrency 8 --warmup 8 \
   <scenario-flags>
 ```
 
@@ -203,19 +228,13 @@ sgl-omni serve \
   --port 8100
 ```
 
-Then transcribe each output directory with the same language and scenario
-flags used for generation:
+Then transcribe each output directory; `score` reads the language and
+scenario from the run's results:
 
 ```bash
-python -m benchmarks.eval.benchmark_tts_seedtts \
-  --transcribe-only --use-existing-server \
-  --host 127.0.0.1 --port 8100 \
-  --model ming-omni-tts \
-  --meta zhaochenyang20/seed-tts-eval-arrow \
-  --output-dir <output-directory> \
-  --lang <lang> --ref-format references \
-  --max-new-tokens 256 --max-concurrency 8 --asr-concurrency 1 \
-  <scenario-flags>
+python -m benchmarks score <output-directory> --metrics wer \
+  --asr-base-url http://127.0.0.1:8100 \
+  --asr-concurrency 1
 ```
 
 ## Benchmark Results

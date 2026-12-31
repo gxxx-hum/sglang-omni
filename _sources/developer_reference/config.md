@@ -135,7 +135,7 @@ and the pinned revision is added when the stage's server args are built.
 `tests/unit_test/speculative/test_draft_registry.py` checks these rules, so a
 new draft adds its entry in the same change.
 
-A model measured on one GPU model has an entry in `sglang_omni/mps/replica_profiles.py`: the model path, the GPU's NVML name and total memory, the replica count, the processes it replicates and the per-replica settings. `sgl-omni serve` applies the entry after every source is merged and before the default-on draft, for that entry's model path, with or without an `@<revision>` pin or as a Hugging Face cache snapshot, on a GPU whose NVML name matches and whose total memory is within 2%, where native MPS can start and no earlier run left MPS state a new launch cannot join, when every replicated process has a stage on that GPU and the replicas' reserved memory, fractions and byte reserves alike, is free. It writes the entry's settings, `processes.<name>.num_replicas` and `replica_devices` on the pipeline's GPU, and `mps: on` unless a source set `mps`. A source that writes anything under `processes`, `mps: off`, a stage's `process`, `tp_size`, `gpu_memory_fraction` or `total_reserve_bytes`, an engine's `mem_fraction_static`, `max_total_tokens` or `kv_cache_bytes`, or any setting of the entry keeps its own config, and the launch logs why. `sgl-omni config resolve` makes the same decision on the host it runs on, and `config explain` names the profile as the source of what it wrote. `tests/unit_test/mps/test_mps_replica_profiles.py` checks that every config in `examples/mps_dp/<gpu>/` is its model's entry at the file's replica count, so a new entry adds its measured configs in the same change.
+A model measured on one GPU model has an entry in `sglang_omni/mps/replica_profiles.py`: the model path, the GPU's NVML name and total memory, the replica count, the processes it replicates and the per-replica settings. `sgl-omni serve` applies the entry after every source is merged and before the default-on draft, for that entry's model path, with or without an `@<revision>` pin or as a Hugging Face cache snapshot, on a GPU whose NVML name matches and whose total memory is within 2%, where native MPS can start and no earlier run left MPS state a new launch cannot join, when every replicated process has a stage on that GPU and the replicas' reserved memory, fractions and byte reserves alike, is free. It writes the entry's settings, `processes.<name>.num_replicas`, `replica_devices` on the pipeline's GPU and, where the entry has it, `fill_requests`, and `mps: on` unless a source set `mps`. A source that writes anything under `processes`, `mps: off`, a stage's `process`, `tp_size`, `gpu_memory_fraction` or `total_reserve_bytes`, an engine's `mem_fraction_static`, `max_total_tokens` or `kv_cache_bytes`, or any setting of the entry keeps its own config, and the launch logs why. `sgl-omni config resolve` makes the same decision on the host it runs on, and `config explain` names the profile as the source of what it wrote. `tests/unit_test/mps/test_mps_replica_profiles.py` checks that every config in `examples/mps_dp/<gpu>/` is its model's entry at the file's replica count, so a new entry adds its measured configs in the same change.
 
 ## Setting Values: YAML and CLI
 
@@ -216,13 +216,11 @@ shared:
       enable_metrics: true
 ```
 
-or per stage, `--thinker.engine.enable_metrics true`. Each series carries a
-`stage` label with the stage name, besides SGLang's `model_name` and rank
-labels, so two stages of one model stay apart. The launch adds it whether it
-starts from `sgl-omni serve` or `launch_server`, other `extra_metric_labels`
-are kept but cannot replace `stage`, and `sgl-omni config resolve` shows it.
+or per stage, `--thinker.engine.enable_metrics true`. Each engine series carries an `omni_stage` label with the logical stage name, besides SGLang's `model_name` and rank labels, so two stages of one model stay apart. The launch adds it whether it starts from `sgl-omni serve` or `launch_server`, other `extra_metric_labels` are kept but cannot replace `omni_stage`, and `sgl-omni config resolve` shows it.
 
-For process replicas, the runtime sets `stage_replica` to the zero-based replica index. Filter by `stage` to select the logical stage and by `stage_replica` to select an individual replica.
+The old Omni engine label `stage` is reserved for SGLang request phases and is ignored in `extra_metric_labels`; update existing engine metric selectors to use `omni_stage`.
+
+For process replicas, the runtime sets `stage_replica` to the zero-based replica index. Filter by `omni_stage` to select the logical stage and by `stage_replica` to select an individual replica.
 
 With a speculative draft, `sglang:spec_accept_length` is the mean number of
 tokens each verify step keeps and `sglang:spec_accept_rate` the share of
@@ -243,6 +241,21 @@ stages:
 Scrape the same `/metrics` endpoint for the worker's `sglang:diffusion_*` series. For example, `sglang:diffusion_requests_total{status="success",is_warmup="false"}` counts one successful request even when it produces multiple images. The worker supplies the original labels and histogram buckets. The `sglang:diffusion_stage_host_latency_seconds` histogram measures elapsed wall time on the host around each Diffusion pipeline stage, with the Diffusion stage name in its `stage` label.
 
 Without `enable_metrics` on any stage, `/metrics` is not served.
+
+The same stage switch also enables Omni HTTP-process speech playback metrics on that `/metrics` scrape for `POST /v1/audio/speech`.
+
+| Metric | Type | Meaning |
+| --- | --- | --- |
+| `sglang_omni:audio_ttfp_seconds` | Histogram | Request arrival to the first successful streamed audio payload send, in seconds. |
+| `sglang_omni:audio_rtf` | Histogram | Request arrival to final successful response send, divided by output audio duration after speed conversion and resampling. |
+| `sglang_omni:audio_e2e_latency_seconds` | Histogram | Request arrival to the final successful audio response send, excluding subsequent cleanup, in seconds. |
+| `sglang_omni:audio_duration_seconds` | Histogram | Generated audio duration after speed conversion and resampling, for responses the server finishes sending. |
+| `sglang_omni:audio_chunk_interval_seconds` | Histogram | Wall-clock interval between successful streamed audio payload sends, in seconds. |
+| `sglang_omni:audio_playback_underrun_seconds` | Histogram | Largest estimated playback-buffer underrun per completed stream with at least two non-empty audio chunks, in seconds. |
+| `sglang_omni:audio_continuity_ok_total{threshold_ms}` | Counter | Completed streams with at least two non-empty audio chunks and a maximum underrun no larger than 50, 100, or 200 milliseconds. |
+
+The RTF and E2E latency histograms carry a `stream="true|false"` label to separate streaming and non-streaming requests. RTF buckets include 0.02 and 0.05. Continuity counters export zero for all thresholds before any stream passes.
+
 
 ## `StageConfig` Reference
 
@@ -326,6 +339,23 @@ logical stage as a normal `Stage`; it does not create a synthetic scheduler.
 At runtime prep, each fused group adds a process-colocation constraint, and
 ordinary Stage routing can then use process-local dispatch for eligible hops.
 A group must be adjacent, linear, non-TP, and fit on at most one GPU.
+
+### Deployment-Level Cache Environment
+
+Setting `SGLANG_CACHE_DIR` in the launching process environment is an opt-in,
+deployment-level cache configuration. When `sgl-omni` starts with
+`SGLANG_CACHE_DIR` set and `SGLANG_JIT_CACHE_DIR` unset or empty,
+`sglang_omni.cli` populates `SGLANG_JIT_CACHE_DIR=<SGLANG_CACHE_DIR>/jit` in
+`os.environ` before CLI submodule and `sglang` imports. Because stage-level
+YAML `env_defaults` and `stages[].env` only fill keys absent from `os.environ`,
+that deployment-level `SGLANG_CACHE_DIR` and its derived `SGLANG_JIT_CACHE_DIR`
+take precedence over stage-level YAML cache settings. External
+`services[].env` entries in `launch.yaml` still override `os.environ`; when a
+service sets a different `SGLANG_CACHE_DIR`, `ServiceProcesses` recomputes
+`SGLANG_JIT_CACHE_DIR` only if the parent value was Omni's derived default,
+preserving explicit parent `SGLANG_JIT_CACHE_DIR` overrides. When
+`SGLANG_CACHE_DIR` is unset at launch, `sglang_omni.cli` does not set
+`SGLANG_JIT_CACHE_DIR`, and stage-level YAML cache settings apply normally.
 
 ## How Values Reach a Factory
 
